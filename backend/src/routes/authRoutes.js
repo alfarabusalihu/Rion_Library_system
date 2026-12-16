@@ -2,16 +2,18 @@
 import express from "express";
 import { register, login } from "../controllers/authController.js";
 import { protect } from "../middleware/authMiddleware.js";
+import { validate } from "../middleware/validateRequest.js";
+import { registerSchema, loginSchema } from "../validators/authValidators.js";
 
 const router = express.Router();
 
-// Register user
-router.post("/register", register);
+// Register user - with validation
+router.post("/register", validate(registerSchema), register);
 
-// Login user
-router.post("/login", login);
+// Login user - with validation
+router.post("/login", validate(loginSchema), login);
 
-// Protected route
+// Protected route - get current user
 router.get("/me", protect, (req, res) => {
   res.status(200).json({
     success: true,

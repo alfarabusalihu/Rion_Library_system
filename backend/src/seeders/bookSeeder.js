@@ -1,7 +1,6 @@
 import "dotenv/config";
-import dns from "node:dns";
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
-// import Book from "../models/Book.js";
+// import dns from "node:dns";
+// dns.setServers(["8.8.8.8", "8.8.4.4"]);
 import connectDB from "../config/db.js";
 
 const books = [
