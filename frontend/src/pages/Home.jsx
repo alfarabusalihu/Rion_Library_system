@@ -1,25 +1,33 @@
-import { useState, useEffect } from "react";
-import { booksAPI, getImageUrl } from "../utils/api";
-import { useCart } from "../context/CartContext";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { booksAPI } from "../utils/api";
+import SearchBar from "../components/SearchBar";
+import FilterModal from "../components/FilterModal";
+import BookCard from "../components/BookCard";
+import Pagination from "../components/Pagination";
 
 const Home = () => {
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState("");
   const [format, setFormat] = useState("");
   const [availability, setAvailability] = useState("");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({});
-  const { addToCart } = useCart();
-  const navigate = useNavigate();
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
 
+  // Debounce search input
   useEffect(() => {
-    fetchBooks();
-  }, [search, category, format, availability, page]);
+    const timer = setTimeout(() => {
+      setSearchQuery(search);
+      setPage(1); // Reset to first page on new search
+    }, 500); // Wait 500ms after user stops typing
 
-  const fetchBooks = async () => {
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchBooks = useCallback(async () => {
     try {
       setLoading(true);
       const params = {
@@ -27,7 +35,7 @@ const Home = () => {
         limit: 12,
       };
 
-      if (search) params.search = search;
+      if (searchQuery) params.search = searchQuery;
       if (category) params.category = category;
       if (format) params.format = format;
       if (availability) params.available = availability === "available";
@@ -40,112 +48,124 @@ const Home = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [searchQuery, category, format, availability, page]);
 
-  const handleAddToCart = async (book, selectedFormat) => {
-    try {
-      await addToCart(book, selectedFormat, 1);
-      alert("Book added to cart!");
-    } catch (error) {
-      alert("Failed to add to cart: " + error.message);
-    }
-  };
+  useEffect(() => {
+    fetchBooks();
+  }, [fetchBooks]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
+  const handleClearFilters = () => {
+    setSearch("");
+    setSearchQuery("");
+    setCategory("");
+    setFormat("");
+    setAvailability("");
     setPage(1);
   };
 
+  const applyFilters = () => {
+    setPage(1);
+    setFilterModalOpen(false);
+  };
+
+  const activeFilterCount = [category, format, availability].filter(Boolean).length;
+
   return (
-    <div style={{ padding: "20px", maxWidth: "1400px", margin: "0 auto" }}>
-      <h1>Library Book Rental</h1>
+    <div style={{ padding: "20px", maxWidth: "1400px", margin: "0 auto", overflowX: "hidden" }}>
+      <h1 style={{ marginBottom: "10px", fontSize: "32px", color: "#2c3e50" }}>
+        Discover Books
+      </h1>
+      <p style={{ marginBottom: "30px", color: "#7f8c8d", fontSize: "16px" }}>
+        Search and rent from our collection of 24+ books
+      </p>
 
-      {/* Search and Filters */}
-      <div style={{ marginBottom: "30px", background: "#f5f5f5", padding: "20px", borderRadius: "8px" }}>
-        <form onSubmit={handleSearch} style={{ marginBottom: "15px" }}>
-          <input
-            type="text"
-            placeholder="Search books by title, author, or description..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ width: "100%", padding: "10px", fontSize: "16px" }}
-          />
-        </form>
+      <SearchBar
+        search={search}
+        setSearch={setSearch}
+        searchQuery={searchQuery}
+        activeFilterCount={activeFilterCount}
+        onFilterClick={() => setFilterModalOpen(true)}
+        onClearAll={handleClearFilters}
+      />
 
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-          <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} style={{ padding: "8px" }}>
-            <option value="">All Categories</option>
-            <option value="Fiction">Fiction</option>
-            <option value="Non-Fiction">Non-Fiction</option>
-            <option value="Academic">Academic</option>
-            <option value="Comics">Comics</option>
-          </select>
-
-          <select value={format} onChange={(e) => { setFormat(e.target.value); setPage(1); }} style={{ padding: "8px" }}>
-            <option value="">All Formats</option>
-            <option value="Hardcover">Hardcover</option>
-            <option value="Paperback">Paperback</option>
-            <option value="E-Book">E-Book</option>
-          </select>
-
-          <select value={availability} onChange={(e) => { setAvailability(e.target.value); setPage(1); }} style={{ padding: "8px" }}>
-            <option value="">All Availability</option>
-            <option value="available">Available</option>
-            <option value="unavailable">Unavailable</option>
-          </select>
-
-          <button onClick={() => { setSearch(""); setCategory(""); setFormat(""); setAvailability(""); setPage(1); }} style={{ padding: "8px 16px" }}>
-            Clear Filters
-          </button>
-        </div>
-      </div>
+      <FilterModal
+        isOpen={filterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        category={category}
+        setCategory={setCategory}
+        format={format}
+        setFormat={setFormat}
+        availability={availability}
+        setAvailability={setAvailability}
+        onClear={handleClearFilters}
+        onApply={applyFilters}
+        activeFilterCount={activeFilterCount}
+      />
 
       {/* Books Grid */}
       {loading ? (
-        <p>Loading books...</p>
+        <div style={{ textAlign: "center", padding: "60px 20px" }} className="fade-in">
+          <div style={{ fontSize: "48px", marginBottom: "20px" }}>📚</div>
+          <p style={{ fontSize: "18px", color: "#7f8c8d" }}>Loading books...</p>
+        </div>
+      ) : books.length === 0 ? (
+        <div
+          className="fade-in"
+          style={{
+            textAlign: "center",
+            padding: "60px 20px",
+            background: "#f8f9fa",
+            borderRadius: "8px",
+          }}
+        >
+          <div style={{ fontSize: "64px", marginBottom: "20px" }}>📭</div>
+          <h2 style={{ color: "#2c3e50", marginBottom: "10px" }}>
+            No books found
+          </h2>
+          <p style={{ color: "#7f8c8d", marginBottom: "20px" }}>
+            Try adjusting your search or filters
+          </p>
+          <button
+            onClick={handleClearFilters}
+            style={{
+              height: "48px",
+              padding: "0 32px",
+              background: "#667eea",
+              color: "white",
+              border: "none",
+              borderRadius: "8px",
+              cursor: "pointer",
+              fontSize: "16px",
+              fontWeight: "600",
+            }}
+          >
+            Clear All Filters
+          </button>
+        </div>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "20px", marginBottom: "30px" }}>
+          <div style={{ marginBottom: "20px", color: "#6c757d", fontSize: "14px" }}>
+            Showing {books.length} of {pagination.totalBooks} books
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+              gap: "24px",
+              marginBottom: "40px",
+              minHeight: "400px",
+            }}
+          >
             {books.map((book) => (
-              <div key={book._id} style={{ border: "1px solid #ddd", borderRadius: "8px", padding: "15px", background: "#fff" }}>
-                {book.coverImageId && (
-                  <img src={getImageUrl(book.coverImageId)} alt={book.title} style={{ width: "100%", height: "200px", objectFit: "cover", borderRadius: "4px", marginBottom: "10px" }} />
-                )}
-                <h3 style={{ fontSize: "18px", marginBottom: "5px" }}>{book.title}</h3>
-                <p style={{ color: "#666", marginBottom: "5px" }}>by {book.author}</p>
-                <p style={{ fontSize: "14px", marginBottom: "10px", color: "#888" }}>{book.category}</p>
-                <p style={{ fontSize: "14px", marginBottom: "10px", lineHeight: "1.4" }}>{book.description.substring(0, 100)}...</p>
-
-                <div style={{ marginBottom: "10px" }}>
-                  {book.formats.map((fmt) => (
-                    <div key={fmt.format} style={{ fontSize: "13px", marginBottom: "5px", display: "flex", justifyContent: "space-between" }}>
-                      <span>{fmt.format}:</span>
-                      <span>${fmt.rentalFee} ({fmt.format === "E-Book" ? "Unlimited" : `${fmt.availableCopies} available`})</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button onClick={() => navigate(`/book/${book._id}`)} style={{ flex: 1, padding: "8px", background: "#007bff", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>
-                    View Details
-                  </button>
-                </div>
-              </div>
+              <BookCard key={book._id} book={book} />
             ))}
           </div>
 
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div style={{ display: "flex", justifyContent: "center", gap: "10px", marginTop: "20px" }}>
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ padding: "8px 16px" }}>
-                Previous
-              </button>
-              <span style={{ padding: "8px 16px" }}>Page {page} of {pagination.totalPages}</span>
-              <button onClick={() => setPage(p => p + 1)} disabled={page >= pagination.totalPages} style={{ padding: "8px 16px" }}>
-                Next
-              </button>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+          />
         </>
       )}
     </div>

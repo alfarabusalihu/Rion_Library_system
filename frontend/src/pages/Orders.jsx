@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ordersAPI } from "../utils/api";
 
@@ -9,11 +9,7 @@ const Orders = () => {
   const [page, setPage] = useState(1);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    fetchOrders();
-  }, [page]);
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
       setLoading(true);
       const response = await ordersAPI.getOrders({ page, limit: 10 });
@@ -24,7 +20,11 @@ const Orders = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   if (loading) {
     return <div style={{ padding: "20px" }}>Loading orders...</div>;

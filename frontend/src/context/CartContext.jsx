@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { cartAPI } from "../utils/api";
 import { useAuth } from "./AuthContext";
 
@@ -17,29 +17,21 @@ export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState({ items: [] });
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadServerCart();
-    } else {
-      loadGuestCart();
-    }
-  }, [isAuthenticated]);
-
-  const loadGuestCart = () => {
+  const loadGuestCart = useCallback(() => {
     const guestCart = localStorage.getItem("guestCart");
     if (guestCart) {
       setCart(JSON.parse(guestCart));
     } else {
       setCart({ items: [] });
     }
-  };
+  }, []);
 
-  const saveGuestCart = (cartData) => {
+  const saveGuestCart = useCallback((cartData) => {
     localStorage.setItem("guestCart", JSON.stringify(cartData));
     setCart(cartData);
-  };
+  }, []);
 
-  const loadServerCart = async () => {
+  const loadServerCart = useCallback(async () => {
     try {
       setLoading(true);
       const response = await cartAPI.getCart();
@@ -49,7 +41,15 @@ export const CartProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadServerCart();
+    } else {
+      loadGuestCart();
+    }
+  }, [isAuthenticated, loadServerCart, loadGuestCart]);
 
   const mergeGuestCart = async () => {
     const guestCart = localStorage.getItem("guestCart");
@@ -67,16 +67,12 @@ export const CartProvider = ({ children }) => {
 
   const addToCart = async (book, format, quantity = 1) => {
     if (isAuthenticated) {
-      try {
-        const response = await cartAPI.addToCart({
-          bookId: book._id,
-          format,
-          quantity,
-        });
-        setCart(response.data.cart);
-      } catch (error) {
-        throw error;
-      }
+      const response = await cartAPI.addToCart({
+        bookId: book._id,
+        format,
+        quantity,
+      });
+      setCart(response.data.cart);
     } else {
       const newCart = { ...cart };
       const existingIndex = newCart.items.findIndex(
@@ -95,12 +91,8 @@ export const CartProvider = ({ children }) => {
 
   const updateQuantity = async (itemIndex, quantity) => {
     if (isAuthenticated) {
-      try {
-        const response = await cartAPI.updateCartItem(itemIndex, { quantity });
-        setCart(response.data.cart);
-      } catch (error) {
-        throw error;
-      }
+      const response = await cartAPI.updateCartItem(itemIndex, { quantity });
+      setCart(response.data.cart);
     } else {
       const newCart = { ...cart };
       if (newCart.items[itemIndex]) {
@@ -112,12 +104,8 @@ export const CartProvider = ({ children }) => {
 
   const removeItem = async (itemIndex) => {
     if (isAuthenticated) {
-      try {
-        const response = await cartAPI.removeCartItem(itemIndex);
-        setCart(response.data.cart);
-      } catch (error) {
-        throw error;
-      }
+      const response = await cartAPI.removeCartItem(itemIndex);
+      setCart(response.data.cart);
     } else {
       const newCart = { ...cart };
       newCart.items.splice(itemIndex, 1);
@@ -127,12 +115,8 @@ export const CartProvider = ({ children }) => {
 
   const clearCart = async () => {
     if (isAuthenticated) {
-      try {
-        await cartAPI.clearCart();
-        setCart({ items: [] });
-      } catch (error) {
-        throw error;
-      }
+      await cartAPI.clearCart();
+      setCart({ items: [] });
     } else {
       localStorage.removeItem("guestCart");
       setCart({ items: [] });
@@ -151,15 +135,8 @@ export const CartProvider = ({ children }) => {
   };
 
   const value = {
-    cart,
-    loading,
-    addToCart,
-    updateQuantity,
-    removeItem,
-    clearCart,
-    mergeGuestCart,
-    getCartTotal,
-    getCartCount,
+    cart, loading, addToCart, updateQuantity, removeItem, clearCart,
+    mergeGuestCart, getCartTotal, getCartCount,
   };
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
